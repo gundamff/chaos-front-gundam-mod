@@ -75,7 +75,7 @@ namespace CfGundamMod
                 {
                     if (c == null || c.id <= 0)
                         continue;
-                    if (!play.characters.Contains(c.id))
+                    if (!IsCharacterOwned(play, c.id))
                     {
                         play.characters.Add(c.id);
                         Plugin.Log.LogInfo($"Added character {c.id} ({c.name}) to roster");
@@ -88,9 +88,107 @@ namespace CfGundamMod
             }
         }
 
+        private static bool IsCharacterOwned(PlayData play, int charId)
+        {
+            if (play.characters != null && play.characters.Contains(charId))
+                return true;
+
+            if (play.units != null)
+            {
+                foreach (var u in play.units)
+                {
+                    if (u != null && u.characterId == charId)
+                        return true;
+                }
+            }
+
+            if (HasCharacterInGroups(BattleController.playerGroups, charId)
+                || HasCharacterInGroups(BattleController.friendGroups, charId))
+                return true;
+
+            return false;
+        }
+
+        private static bool HasCharacterInGroups(List<Group> groups, int charId)
+        {
+            if (groups == null)
+                return false;
+
+            foreach (var g in groups)
+            {
+                if (g == null)
+                    continue;
+                if (g.characters != null && g.characters.Contains(charId))
+                    return true;
+                if (g.boardedCharacters != null && g.boardedCharacters.ContainsKey(charId))
+                    return true;
+                if (g.Troops != null)
+                {
+                    foreach (var t in g.Troops)
+                    {
+                        if (t?.unit != null && t.unit.characterId == charId)
+                            return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
         public static PlayData GetPlayDataInstance()
         {
             return Traverse.Create(typeof(PlayData)).Field("instance").GetValue<PlayData>();
+        }
+
+        /// <summary>
+        /// Repairs mid-battle break saves (break.cf) created when mod units were cloned from EN=0 templates (e.g. unit 31).
+        /// </summary>
+        public static void RepairBreakModTroops()
+        {
+            if (!Plugin.EnableContent.Value)
+                return;
+
+            try
+            {
+                RepairGroupList(BattleController.playerGroups);
+                RepairGroupList(BattleController.enemyGroups);
+                RepairGroupList(BattleController.friendGroups);
+            }
+            catch (Exception ex)
+            {
+                Plugin.Log?.LogWarning($"RepairBreakModTroops failed: {ex.Message}");
+            }
+        }
+
+        private static void RepairGroupList(List<Group> groups)
+        {
+            if (groups == null)
+                return;
+
+            foreach (var g in groups)
+            {
+                if (g?.Troops == null)
+                    continue;
+
+                foreach (var troop in g.Troops)
+                {
+                    if (troop?.unit == null || !ContentCatalog.IsModUnit(troop.unit.unitType))
+                        continue;
+
+                    int maxEn = troop.unit.EN;
+                    if (troop.currentEN == 0 && maxEn > 0)
+                    {
+                        troop.currentEN = maxEn;
+                        if (troop.currentHP == 650 && troop.unit.HP > 650)
+                            troop.currentHP = troop.unit.HP;
+                        if (troop.unit.Shield != null && troop.currentShieldDurability == 0)
+                            troop.currentShieldDurability = troop.unit.Shield.shieldDurability;
+
+                        Plugin.Log?.LogInfo(
+                            $"Repaired break troop unit={troop.unit.unitType}: HP={troop.currentHP} EN={troop.currentEN} Shield={troop.currentShieldDurability}");
+                    }
+                }
+            }
         }
 
         private static void ApplyTables()
@@ -429,6 +527,7 @@ namespace CfGundamMod
             Plugin.Log?.LogInfo("Postfix RecordController.LoadBreak → EnsurePlayData");
             GundamContent.EnsureTables();
             GundamContent.EnsurePlayData(GundamContent.GetPlayDataInstance());
+            GundamContent.RepairBreakModTroops();
         }
     }
 }

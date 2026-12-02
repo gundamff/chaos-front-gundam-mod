@@ -34,7 +34,14 @@ namespace CfGundamMod
         private static readonly Dictionary<int, Sprite> UnitSprites = new Dictionary<int, Sprite>();
         private static readonly Dictionary<int, Sprite> PortraitSprites = new Dictionary<int, Sprite>();
         private static readonly Dictionary<int, MapSpritePack> MapPacks = new Dictionary<int, MapSpritePack>();
+        private static readonly Dictionary<int, FightSpritePack> FightPacks = new Dictionary<int, FightSpritePack>();
+        private static readonly Dictionary<int, RuntimeAnimatorController> AnimatorOverrides = new Dictionary<int, RuntimeAnimatorController>();
         private static readonly HashSet<int> AppliedMapInstances = new HashSet<int>();
+
+        internal sealed class FightSpritePack
+        {
+            public Sprite[] Frames; // 0:float, 1:move, 2:w1a, 3:w1b, 4:dodge, 5:hurt, 6:shield, 7:dead
+        }
 
         internal sealed class MapSpritePack
         {
@@ -89,6 +96,34 @@ namespace CfGundamMod
             if (pack != null)
                 MapPacks[unitId] = pack;
             return pack;
+        }
+
+        public static FightSpritePack GetFightPack(int unitId)
+        {
+            if (FightPacks.TryGetValue(unitId, out var cached) && cached != null)
+                return cached;
+            if (!ContentCatalog.TryGetUnit(unitId, out var entry) || string.IsNullOrEmpty(entry.fightPng))
+                return null;
+            var pack = BuildFightPack(entry);
+            if (pack != null)
+                FightPacks[unitId] = pack;
+            return pack;
+        }
+
+        public static RuntimeAnimatorController GetAnimatorOverride(int unitId, RuntimeAnimatorController baseCtrl)
+        {
+            if (baseCtrl == null)
+                return null;
+            if (AnimatorOverrides.TryGetValue(unitId, out var cached) && cached != null)
+                return cached;
+
+            var aoc = new AnimatorOverrideController(baseCtrl)
+            {
+                name = $"GundamAC_{unitId}",
+            };
+            AnimatorOverrides[unitId] = aoc;
+            Plugin.Log?.LogInfo($"Created AnimatorOverrideController {aoc.name} from {baseCtrl.name}");
+            return aoc;
         }
 
         public static void ApplyUnitIcon(GameObject go, int unitId)
@@ -368,6 +403,47 @@ namespace CfGundamMod
                 WhiteSprites = whites,
                 DirSprites = dirs,
             };
+        }
+
+        private static FightSpritePack BuildFightPack(CatalogUnit entry)
+        {
+            var tex = LoadTexture(entry.fightPng);
+            if (tex == null)
+                return null;
+
+            int cellW = entry.fightCellW > 0 ? entry.fightCellW : 256;
+            int cellH = entry.fightCellH > 0 ? entry.fightCellH : 256;
+            int cols = tex.width / cellW;
+            int rows = tex.height / cellH;
+            int count = cols * rows;
+            if (cols <= 0 || rows <= 0)
+            {
+                Plugin.Log.LogError(
+                    $"Fight sheet {entry.fightPng} ({tex.width}x{tex.height}) smaller than cell {cellW}x{cellH}");
+                return null;
+            }
+
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+
+            var frames = new Sprite[count];
+            for (int i = 0; i < count; i++)
+            {
+                int col = i % cols;
+                int rowFromTop = i / cols;
+                float x = col * cellW;
+                float y = (rows - 1 - rowFromTop) * cellH;
+                var sp = Sprite.Create(
+                    tex,
+                    new Rect(x, y, cellW, cellH),
+                    new Vector2(0.5f, 0.5f),
+                    100f);
+                sp.name = $"fight-{entry.id}_f{i}";
+                frames[i] = sp;
+            }
+
+            Plugin.Log.LogInfo($"Built fight pack {entry.fightPng} for unit {entry.id} frames={count} ({cols}x{rows}) cell={cellW}x{cellH}");
+            return new FightSpritePack { Frames = frames };
         }
 
         private static Sprite BuildUnitSprite(string fileName, int unitId)

@@ -36,13 +36,21 @@ namespace CfGundamMod.Patches
             "AnimatorController/unit",
         };
 
-        internal static bool TryRedirect(string path, out string fallback, out int modUnitId, out bool swapUnitIcon, out bool swapTroop, out bool swapShip)
+        internal static bool TryRedirect(
+            string path,
+            out string fallback,
+            out int modUnitId,
+            out bool swapUnitIcon,
+            out bool swapTroop,
+            out bool swapShip,
+            out bool swapAnimator)
         {
             fallback = null;
             modUnitId = 0;
             swapUnitIcon = false;
             swapTroop = false;
             swapShip = false;
+            swapAnimator = false;
             if (string.IsNullOrEmpty(path))
                 return false;
 
@@ -66,11 +74,15 @@ namespace CfGundamMod.Patches
                 if (!ContentCatalog.TryGetUnit(unitId, out var entry))
                     return false;
 
-                fallback = prefix + entry.cloneFrom + trail;
+                bool isAnim = prefix.StartsWith("AnimatorController/unit", StringComparison.Ordinal);
+                fallback = isAnim
+                    ? $"AnimatorController/unit{entry.cloneFrom}/Unit{entry.cloneFrom}"
+                    : prefix + entry.cloneFrom + trail;
                 modUnitId = unitId;
                 swapUnitIcon = prefix.Contains("unitIcon");
                 swapTroop = prefix.Contains("troopSprite");
                 swapShip = prefix.Contains("shipSprite");
+                swapAnimator = isAnim;
                 return true;
             }
 
@@ -141,8 +153,22 @@ namespace CfGundamMod.Patches
             if (!Plugin.EnableContent.Value)
                 return true;
             if (!ModPrefabRedirect.TryRedirect(path, out var fallback, out int unitId,
-                    out bool swapIcon, out bool swapTroop, out bool swapShip))
+                    out bool swapIcon, out bool swapTroop, out bool swapShip, out bool swapAnim))
                 return true;
+
+            if (swapAnim)
+            {
+                var ctrl = Resources.Load(fallback, typeof(RuntimeAnimatorController)) as RuntimeAnimatorController;
+                if (ctrl == null)
+                {
+                    Plugin.Log.LogError($"Fallback AnimatorController load failed: {fallback}");
+                    return false;
+                }
+
+                __result = TextureCache.GetAnimatorOverride(unitId, ctrl) ?? (UnityEngine.Object)ctrl;
+                Plugin.Log.LogInfo($"Resources.Load Animator {path} → {fallback} (unit={unitId})");
+                return false;
+            }
 
             __result = Resources.Load(fallback, typeof(GameObject));
             if (__result == null)
@@ -179,8 +205,22 @@ namespace CfGundamMod.Patches
             if (!Plugin.EnableContent.Value)
                 return true;
             if (!ModPrefabRedirect.TryRedirect(path, out var fallback, out int unitId,
-                    out bool swapIcon, out bool swapTroop, out bool swapShip))
+                    out bool swapIcon, out bool swapTroop, out bool swapShip, out bool swapAnim))
                 return true;
+
+            if (swapAnim)
+            {
+                var ctrl = Resources.Load(fallback, systemTypeInstance ?? typeof(RuntimeAnimatorController)) as RuntimeAnimatorController;
+                if (ctrl == null)
+                {
+                    Plugin.Log.LogError($"Fallback Resources.Load(Animator) failed: {fallback}");
+                    return false;
+                }
+
+                __result = TextureCache.GetAnimatorOverride(unitId, ctrl) ?? (UnityEngine.Object)ctrl;
+                Plugin.Log.LogInfo($"Resources.Load(Type) Animator {path} → {fallback} (unit={unitId})");
+                return false;
+            }
 
             __result = Resources.Load(fallback, systemTypeInstance ?? typeof(GameObject));
             if (__result == null)

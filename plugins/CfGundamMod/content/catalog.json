@@ -10,27 +10,36 @@
   "units": [
     {
       "id": 93,
-      "cloneFrom": 31,
+      "cloneFrom": 82,
       "name": "RX-78-2",
       "info": "地球联邦军的试作型机动战士。",
       "iconPng": "unit-rx78.png",
-      "mapPng": "map-rx78.png"
+      "mapPng": "map-rx78.png",
+      "fightPng": "fight-rx78.png",
+      "fightCellW": 256,
+      "fightCellH": 256
     },
     {
       "id": 94,
-      "cloneFrom": 31,
+      "cloneFrom": 49,
       "name": "扎古Ⅱ",
       "info": "吉翁公国军的量产型机动战士。",
       "iconPng": "unit-zaku2.png",
-      "mapPng": "map-zaku2.png"
+      "mapPng": "map-zaku2.png",
+      "fightPng": "fight-zaku2.png",
+      "fightCellW": 256,
+      "fightCellH": 256
     },
     {
       "id": 95,
-      "cloneFrom": 50,
+      "cloneFrom": 60,
       "name": "艾尔梅斯",
       "info": "吉翁公国军的机动装甲，搭载精神感应系统。",
       "iconPng": "unit-elmeth.png",
-      "mapPng": "map-elmeth.png"
+      "mapPng": "map-elmeth.png",
+      "fightPng": "fight-elmeth.png",
+      "fightCellW": 360,
+      "fightCellH": 360
     },
     {
       "id": 96,
@@ -38,7 +47,10 @@
       "name": "白色木马",
       "info": "地球联邦军佩加萨斯级强袭扬陆舰。",
       "iconPng": "unit-whitebase.png",
-      "mapPng": "map-whitebase.png"
+      "mapPng": "map-whitebase.png",
+      "fightPng": "fight-whitebase.png",
+      "fightCellW": 640,
+      "fightCellH": 320
     }
   ],
   "characters": [

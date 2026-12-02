@@ -34,6 +34,10 @@ namespace CfGundamMod
         public string iconPng;
         /// <summary>CF mapUnit atlas PNG 768x576 (12x9 of 64). Troop/ship map sprites.</summary>
         public string mapPng;
+        /// <summary>Horizontal 8-frame combat sprite strip (float,move,w1a,w1b,dodge,hurt,shield,dead).</summary>
+        public string fightPng;
+        public int fightCellW = 256;
+        public int fightCellH = 256;
     }
 
     [Serializable]
@@ -143,6 +147,8 @@ namespace CfGundamMod
 
             foreach (var obj in ExtractObjectArray(json, "units"))
             {
+                int cw = GetInt(obj, "fightCellW");
+                int ch = GetInt(obj, "fightCellH");
                 units.Add(new CatalogUnit
                 {
                     id = GetInt(obj, "id"),
@@ -151,6 +157,9 @@ namespace CfGundamMod
                     info = GetString(obj, "info"),
                     iconPng = GetString(obj, "iconPng"),
                     mapPng = GetString(obj, "mapPng"),
+                    fightPng = GetString(obj, "fightPng"),
+                    fightCellW = cw > 0 ? cw : 256,
+                    fightCellH = ch > 0 ? ch : 256,
                 });
             }
 
